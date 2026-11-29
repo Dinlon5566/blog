@@ -10,7 +10,7 @@ home:
   hero:
     name: Dinlon5566
     intro: "喜歡研究各種玩意，任何事情都想要會一些 OwO/"
-    avatar: assets\abgxi-747lz.png
+    avatar: /assets/abgxi-747lz.png
 
 socialLink:
   - name: Website

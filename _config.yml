@@ -109,8 +109,5 @@ ignore:
 theme: sea
 
 # Deployment
-## Docs: https://hexo.io/docs/one-command-deployment
-deploy:
-  type: git
-  repo: https://github.com/Dinlon5566/blog
-  branch: master
+## 由 GitHub Actions 部署 (.github/workflows/deploy.yml):push 到 source 分支即發佈到 master。
+## 不使用 `hexo deploy`,以免 force-push 蓋掉 CI 的歷史。
