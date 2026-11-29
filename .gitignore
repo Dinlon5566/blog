@@ -6,3 +6,8 @@ node_modules/
 public/
 .deploy*/
 _multiconfig.yml
+
+# Claude Code
+.claude/
+CLAUDE.md
+CLAUDE.local.md
