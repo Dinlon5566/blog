@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 356" width="900" height="356" role="img" aria-labelledby="z-title z-desc">
+  <title id="z-title">Zone 與委派</title>
+  <desc id="z-desc">dinlon5566.com 的名稱樹被切成兩個 zone。父層的 dinlon5566.com zone 包含 www 與 mail，子層的 dnslab.dinlon5566.com zone 包含 app 與 api。父層 zone 裡的 NS 紀錄把 dnslab.dinlon5566.com 委派給 ns1.z-0.cc。</desc>
+  <defs>
+    <marker id="z-m-del" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,1 L10,5 L0,9 z" fill="#2563eb"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; fill: #1f2937; }
+    .mono { font-family: "Cascadia Mono", Consolas, Menlo, monospace; }
+    .node { font-size: 13px; text-anchor: middle; }
+    .node-s { font-size: 12.5px; text-anchor: middle; }
+    .zt { font-size: 14px; font-weight: 700; }
+    .zs { font-size: 12.5px; fill: #64748b; }
+    .ct { font-size: 13px; font-weight: 700; fill: #1e40af; }
+    .rec { font-size: 12px; fill: #1e3a8a; }
+    .tag { font-size: 11.5px; text-anchor: middle; fill: #0f766e; font-weight: 700; }
+    .edge { stroke: #64748b; stroke-width: 1.4; fill: none; }
+    .zone-p { fill: #eff6ff; stroke: #93c5fd; stroke-width: 1.5; }
+    .zone-c { fill: #f0fdfa; stroke: #5eead4; stroke-width: 1.5; }
+    .n-p { fill: #ffffff; stroke: #2563eb; stroke-width: 1.5; }
+    .n-c { fill: #ffffff; stroke: #0d9488; stroke-width: 1.5; }
+    .del { stroke: #2563eb; stroke-width: 1.8; fill: none; }
+  </style>
+
+  <rect x="0.5" y="0.5" width="899" height="355" rx="10" fill="#ffffff" stroke="#e5e7eb"/>
+
+  <!-- 父層 zone -->
+  <rect class="zone-p" x="16" y="16" width="380" height="228" rx="12"/>
+  <line class="edge" x1="202" y1="70" x2="113" y2="132"/>
+  <line class="edge" x1="202" y1="70" x2="291" y2="132"/>
+  <rect class="n-p" x="127" y="34" width="150" height="36" rx="6"/>
+  <text class="node mono" x="202" y="57">dinlon5566.com</text>
+  <rect class="n-p" x="30" y="132" width="166" height="36" rx="6"/>
+  <text class="node mono" x="113" y="155">www.dinlon5566.com</text>
+  <rect class="n-p" x="208" y="132" width="166" height="36" rx="6"/>
+  <text class="node mono" x="291" y="155">mail.dinlon5566.com</text>
+  <text class="zt" x="32" y="204"><tspan class="mono">dinlon5566.com</tspan> zone（父層）</text>
+  <text class="zs" x="32" y="226">由 <tspan class="mono">dinlon5566.com</tspan> 自己的權威伺服器管理</text>
+
+  <!-- 子層 zone -->
+  <rect class="zone-c" x="416" y="104" width="468" height="232" rx="12"/>
+  <line class="edge" x1="650" y1="168" x2="541" y2="222"/>
+  <line class="edge" x1="650" y1="168" x2="759" y2="222"/>
+  <rect class="n-c" x="558" y="132" width="184" height="36" rx="6"/>
+  <text class="node mono" x="650" y="155">dnslab.dinlon5566.com</text>
+  <line x1="742" y1="150" x2="754" y2="150" stroke="#0d9488" stroke-width="1.4"/>
+  <rect x="754" y="139" width="66" height="22" rx="11" fill="#ccfbf1" stroke="#0d9488" stroke-width="1.2"/>
+  <text class="tag" x="787" y="154">子層 NS</text>
+  <rect class="n-c" x="438" y="222" width="206" height="36" rx="6"/>
+  <text class="node-s mono" x="541" y="245">app.dnslab.dinlon5566.com</text>
+  <rect class="n-c" x="656" y="222" width="206" height="36" rx="6"/>
+  <text class="node-s mono" x="759" y="245">api.dnslab.dinlon5566.com</text>
+  <text class="zt" x="432" y="294"><tspan class="mono">dnslab.dinlon5566.com</tspan> zone（子層）</text>
+  <text class="zs" x="432" y="316">由 <tspan class="mono">ns1.z-0.cc</tspan> 管理</text>
+
+  <!-- 父層 NS（委派紀錄） -->
+  <line class="del" x1="277" y1="52" x2="436" y2="52"/>
+  <rect x="436" y="24" width="448" height="56" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+  <text class="ct" x="452" y="46">父層 NS：寫在 <tspan class="mono">dinlon5566.com</tspan> zone 裡的委派紀錄</text>
+  <text class="rec mono" y="68"><tspan x="452">dnslab.dinlon5566.com.</tspan><tspan x="630">NS</tspan><tspan x="668">ns1.z-0.cc.</tspan></text>
+  <line class="del" x1="650" y1="80" x2="650" y2="130" marker-end="url(#z-m-del)"/>
+
+  <!-- 說明 -->
+  <text class="zs" x="20" y="290">網域 <tspan class="mono">dinlon5566.com</tspan> 涵蓋整棵名稱樹；</text>
+  <text class="zs" x="20" y="312">zone 是其中由同一組伺服器管理的範圍。</text>
+</svg>

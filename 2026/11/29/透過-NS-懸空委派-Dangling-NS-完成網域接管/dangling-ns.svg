@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 500" width="860" height="500" role="img" aria-labelledby="d-title d-desc">
+  <title id="d-title">正常委派、懸空委派與遭到接管的比較</title>
+  <desc id="d-desc">三種情況下 dinlon5566.com 權威伺服器都把 dnslab.dinlon5566.com 轉介到 ns1.z-0.cc。正常時由原管理者的名稱伺服器回覆 192.0.2.10；懸空時 ns1.z-0.cc 無法解析，使用者得到 SERVFAIL；遭到接管時由攻擊者的名稱伺服器回覆 139.162.21.130。</desc>
+  <defs>
+    <marker id="d-m-query" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,1 L10,5 L0,9 z" fill="#475569"/>
+    </marker>
+    <marker id="d-m-ref" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,1 L10,5 L0,9 z" fill="#b45309"/>
+    </marker>
+    <marker id="d-m-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,1 L10,5 L0,9 z" fill="#15803d"/>
+    </marker>
+    <marker id="d-m-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,1 L10,5 L0,9 z" fill="#dc2626"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; fill: #1f2937; }
+    .mono { font-family: "Cascadia Mono", Consolas, Menlo, monospace; }
+    .cap { font-size: 13px; fill: #475569; }
+    .rt { font-size: 14.5px; font-weight: 700; }
+    .rs { font-size: 12.5px; font-weight: 400; fill: #64748b; }
+    .res { font-size: 13px; text-anchor: end; fill: #475569; }
+    .bn { font-size: 13px; font-weight: 700; text-anchor: middle; }
+    .br { font-size: 11.5px; text-anchor: middle; fill: #1e3a8a; }
+    .bs { font-size: 12px; text-anchor: middle; }
+    .lbl { font-size: 12px; text-anchor: middle; }
+    .foot { font-size: 13px; text-anchor: middle; fill: #334155; }
+    .ok { fill: #15803d; font-weight: 700; }
+    .warn { fill: #b45309; font-weight: 700; }
+    .bad { fill: #dc2626; font-weight: 700; }
+    .t-ref { fill: #b45309; }
+    .t-ok { fill: #15803d; }
+    .t-bad { fill: #dc2626; }
+    .t-dead { fill: #94a3b8; }
+    .b-parent { fill: #eff6ff; stroke: #2563eb; stroke-width: 1.5; }
+    .b-res { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.5; }
+    .b-ok { fill: #f0fdfa; stroke: #0d9488; stroke-width: 1.5; }
+    .b-dead { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.5; stroke-dasharray: 6 4; }
+    .b-bad { fill: #fef2f2; stroke: #dc2626; stroke-width: 1.8; }
+    .q { stroke: #475569; stroke-width: 1.6; fill: none; marker-end: url(#d-m-query); }
+    .q-dead { stroke: #94a3b8; stroke-width: 1.6; stroke-dasharray: 5 4; fill: none; }
+    .ref { stroke: #b45309; stroke-width: 1.6; stroke-dasharray: 6 4; fill: none; marker-end: url(#d-m-ref); }
+    .a-ok { stroke: #15803d; stroke-width: 1.8; fill: none; marker-end: url(#d-m-ok); }
+    .a-bad { stroke: #dc2626; stroke-width: 1.8; fill: none; marker-end: url(#d-m-bad); }
+    .x { stroke: #dc2626; stroke-width: 2.2; stroke-linecap: round; fill: none; }
+    .sep { stroke: #e5e7eb; stroke-width: 1; }
+  </style>
+
+  <rect x="0.5" y="0.5" width="859" height="499" rx="10" fill="#ffffff" stroke="#e5e7eb"/>
+
+  <text class="cap" x="20" y="34">解析器查詢 <tspan class="mono">app.dnslab.dinlon5566.com</tspan> 的 A 紀錄時，三種情況的差異</text>
+
+  <!-- 一、正常委派 -->
+  <g transform="translate(0,52)">
+    <text class="rt" x="20" y="20">正常委派<tspan class="rs" dx="12"><tspan class="mono">ns1.z-0.cc</tspan> 由原管理者營運</tspan></text>
+    <text class="res" x="840" y="20">使用者得到 <tspan class="mono ok">192.0.2.10</tspan></text>
+
+    <rect class="b-parent" x="20" y="34" width="230" height="68" rx="8"/>
+    <text class="bn" x="135" y="62"><tspan class="mono">dinlon5566.com</tspan> 權威伺服器</text>
+    <text class="br mono" x="135" y="84">dnslab NS ns1.z-0.cc</text>
+
+    <rect class="b-res" x="395" y="34" width="110" height="68" rx="8"/>
+    <text class="bn" x="450" y="73">遞迴解析器</text>
+
+    <rect class="b-ok" x="650" y="34" width="190" height="68" rx="8"/>
+    <text class="bn mono" x="745" y="62">ns1.z-0.cc</text>
+    <text class="bs" x="745" y="84">原管理者的名稱伺服器</text>
+
+    <line class="q" x1="389" y1="57" x2="256" y2="57"/>
+    <text class="lbl" x="322" y="48">① 查詢</text>
+    <line class="ref" x1="256" y1="79" x2="389" y2="79"/>
+    <text class="lbl t-ref" x="322" y="97">② 轉介</text>
+
+    <line class="q" x1="511" y1="57" x2="644" y2="57"/>
+    <text class="lbl" x="577" y="48">③ 查詢</text>
+    <line class="a-ok" x1="644" y1="79" x2="511" y2="79"/>
+    <text class="lbl t-ok" x="577" y="97">④ <tspan class="mono">192.0.2.10</tspan></text>
+
+    <line class="sep" x1="20" y1="124" x2="840" y2="124"/>
+  </g>
+
+  <!-- 二、懸空委派 -->
+  <g transform="translate(0,196)">
+    <text class="rt" x="20" y="20">懸空委派<tspan class="rs" dx="12"><tspan class="mono">z-0.cc</tspan> 已過期，沒有人續約</tspan></text>
+    <text class="res" x="840" y="20">使用者得到 <tspan class="mono warn">SERVFAIL</tspan></text>
+
+    <rect class="b-parent" x="20" y="34" width="230" height="68" rx="8"/>
+    <text class="bn" x="135" y="62"><tspan class="mono">dinlon5566.com</tspan> 權威伺服器</text>
+    <text class="br mono" x="135" y="84">dnslab NS ns1.z-0.cc</text>
+
+    <rect class="b-res" x="395" y="34" width="110" height="68" rx="8"/>
+    <text class="bn" x="450" y="73">遞迴解析器</text>
+
+    <rect class="b-dead" x="650" y="34" width="190" height="68" rx="8"/>
+    <text class="bn mono t-dead" x="745" y="62">ns1.z-0.cc</text>
+    <text class="bs t-dead" x="745" y="84">無法解析（NXDOMAIN）</text>
+
+    <line class="q" x1="389" y1="57" x2="256" y2="57"/>
+    <text class="lbl" x="322" y="48">① 查詢</text>
+    <line class="ref" x1="256" y1="79" x2="389" y2="79"/>
+    <text class="lbl t-ref" x="322" y="97">② 轉介</text>
+
+    <line class="q-dead" x1="511" y1="57" x2="622" y2="57"/>
+    <path class="x" d="M628,51 L640,63 M640,51 L628,63"/>
+    <text class="lbl" x="577" y="48">③ 查詢</text>
+    <text class="lbl t-bad" x="577" y="97">名稱伺服器不存在</text>
+
+    <line class="sep" x1="20" y1="124" x2="840" y2="124"/>
+  </g>
+
+  <!-- 三、遭到接管 -->
+  <g transform="translate(0,340)">
+    <text class="rt" x="20" y="20">遭到接管<tspan class="rs" dx="12">攻擊者註冊了 <tspan class="mono">z-0.cc</tspan></tspan></text>
+    <text class="res" x="840" y="20">使用者得到 <tspan class="mono bad">139.162.21.130</tspan><tspan class="bad">（攻擊者指定的位址）</tspan></text>
+
+    <rect class="b-parent" x="20" y="34" width="230" height="68" rx="8"/>
+    <text class="bn" x="135" y="62"><tspan class="mono">dinlon5566.com</tspan> 權威伺服器</text>
+    <text class="br mono" x="135" y="84">dnslab NS ns1.z-0.cc</text>
+
+    <rect class="b-res" x="395" y="34" width="110" height="68" rx="8"/>
+    <text class="bn" x="450" y="73">遞迴解析器</text>
+
+    <rect class="b-bad" x="650" y="34" width="190" height="68" rx="8"/>
+    <text class="bn mono" x="745" y="62">ns1.z-0.cc</text>
+    <text class="bs t-bad" x="745" y="84">攻擊者的名稱伺服器</text>
+
+    <line class="q" x1="389" y1="57" x2="256" y2="57"/>
+    <text class="lbl" x="322" y="48">① 查詢</text>
+    <line class="ref" x1="256" y1="79" x2="389" y2="79"/>
+    <text class="lbl t-ref" x="322" y="97">② 轉介</text>
+
+    <line class="q" x1="511" y1="57" x2="644" y2="57"/>
+    <text class="lbl" x="577" y="48">③ 查詢</text>
+    <line class="a-bad" x1="644" y1="79" x2="511" y2="79"/>
+    <text class="lbl t-bad" x="577" y="97">④ <tspan class="mono">139.162.21.130</tspan></text>
+  </g>
+
+  <line class="sep" x1="20" y1="460" x2="840" y2="460"/>
+  <text class="foot" x="430" y="483">三種情況下，<tspan class="mono">dinlon5566.com</tspan> zone 裡的 NS 紀錄完全相同；改變的只有 <tspan class="mono">ns1.z-0.cc</tspan> 背後是誰。</text>
+</svg>

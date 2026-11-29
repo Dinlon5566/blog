@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="zh-tw">
+<head><!-- hexo injector head_begin start -->
+<!-- Google Tag Manager -->
+<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+})(window,document,'script','dataLayer','GTM-WNK44GSR');</script>
+<!-- End Google Tag Manager -->
+<!-- hexo injector head_begin end -->
+  <meta charset="utf-8">
+  <title>透過 NS 懸空委派 (Dangling NS) 完成網域接管 | Dinlon's Blog</title>
+  <meta http-equiv="X-UA-Compatible" content="IE=Edge,chrome=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="keywords" content="blog, hexo, dinlon5566, dinlon, dinlon5566.com, dinlon5566.github.io">
+  <meta name="theme-color" content="#10b981">
+
+  <link rel="canonical" href="https://blog.dinlon5566.com/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/">
+
+  
+    <link rel="shortcut icon" href="/assets/favicon.ico">
+  
+
+  <meta name="description" content="本篇文章將從 DNS 的基本運作原理開始，介紹甚麼是 NS 懸空委派、漏洞形成的原因與可利用條件，最後實際操作展示如何完成網域接管。">
+<meta property="og:type" content="article">
+<meta property="og:title" content="透過 NS 懸空委派 (Dangling NS) 完成網域接管">
+<meta property="og:url" content="https://blog.dinlon5566.com/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/index.html">
+<meta property="og:site_name" content="Dinlon&#39;s Blog">
+<meta property="og:description" content="本篇文章將從 DNS 的基本運作原理開始，介紹甚麼是 NS 懸空委派、漏洞形成的原因與可利用條件，最後實際操作展示如何完成網域接管。">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:image" content="https://blog.dinlon5566.com/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/dns-resolution.svg">
+<meta property="og:image" content="https://blog.dinlon5566.com/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/image-20261129012956512.png">
+<meta property="og:image" content="https://blog.dinlon5566.com/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/zone-delegation.svg">
+<meta property="og:image" content="https://blog.dinlon5566.com/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/dangling-ns.svg">
+<meta property="og:image" content="https://blog.dinlon5566.com/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/image-20261129012956512.png">
+<meta property="og:image" content="https://blog.dinlon5566.com/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/image-20261129131916924.png">
+<meta property="og:image" content="https://blog.dinlon5566.com/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/image-20261129112446962.png">
+<meta property="og:image" content="https://blog.dinlon5566.com/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/image-20261129112515918.png">
+<meta property="og:image" content="https://blog.dinlon5566.com/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/image-20261129112604841.png">
+<meta property="og:image" content="https://blog.dinlon5566.com/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/image-20261129112757422.png">
+<meta property="og:image" content="https://blog.dinlon5566.com/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/image-20261129113841483.png">
+<meta property="og:image" content="https://blog.dinlon5566.com/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/image-20261129113900052.png">
+<meta property="og:image" content="https://blog.dinlon5566.com/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/image-20261129113944319.png">
+<meta property="og:image" content="https://blog.dinlon5566.com/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/image-20261129115711949.png">
+<meta property="og:image" content="https://blog.dinlon5566.com/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/image-20261129115943350.png">
+<meta property="article:published_time" content="2026-11-29T05:36:19.000Z">
+<meta property="article:modified_time" content="2026-11-29T05:50:08.000Z">
+<meta property="article:author" content="Dinlon5566">
+<meta property="article:tag" content="DNS">
+<meta property="article:tag" content="網域接管">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://blog.dinlon5566.com/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/dns-resolution.svg">
+  <meta name="generator" content="Hexo 7.3.0">
+  <script type="application/ld+json">
+{"@context":"https://schema.org","@type":"BlogPosting","mainEntityOfPage":{"@type":"WebPage","@id":"https://blog.dinlon5566.com/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/"},"headline":"透過 NS 懸空委派 (Dangling NS) 完成網域接管","description":"本篇文章將從 DNS 的基本運作原理開始，介紹甚麼是 NS 懸空委派、漏洞形成的原因與可利用條件，最後實際操作展示如何完成網域接管。","datePublished":"2026-11-29T05:36:19.000Z","dateModified":"2026-11-29T05:50:08.000Z","author":{"@type":"Person","name":"Dinlon5566"},"publisher":{"@type":"Organization","name":"Dinlon's Blog","logo":{"@type":"ImageObject","url":"https://blog.dinlon5566.com/assets/favicon.ico"}}}
+</script>
+
+  
+  
+<link rel="stylesheet" href="/css/main.css">
+
+  <style>
+    :root {
+      --sea-color-primary: #10b981;
+      
+    }
+  </style>
+
+  
+<script src="/js/theme_mode.js"></script>
+
+</head>
+<body>
+  <header class="sea-header">
+    <nav class="sea-nav-wrap">
+  <div class="sea-nav-logo" title="">
+    <a href="/">Dinlon's Blog</a>
+  </div>
+  <div class="sea-nav-menus">
+    <div id="sea-nav-toggle">
+      <svg t="1716965724278" class="sea-svg-icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="10878" xmlns:xlink="http://www.w3.org/1999/xlink" width="200" height="200"><path d="M950.857143 768v73.142857c0 20.004571-16.566857 36.571429-36.571429 36.571429H109.714286c-20.004571 0-36.571429-16.566857-36.571429-36.571429v-73.142857c0-20.004571 16.566857-36.571429 36.571429-36.571429h804.571428c20.004571 0 36.571429 16.566857 36.571429 36.571429z m0-292.571429v73.142858c0 20.004571-16.566857 36.571429-36.571429 36.571428H109.714286c-20.004571 0-36.571429-16.566857-36.571429-36.571428v-73.142858c0-20.004571 16.566857-36.571429 36.571429-36.571428h804.571428c20.004571 0 36.571429 16.566857 36.571429 36.571428z m0-292.571428v73.142857c0 20.004571-16.566857 36.571429-36.571429 36.571429H109.714286c-20.004571 0-36.571429-16.566857-36.571429-36.571429V182.857143c0-20.004571 16.566857-36.571429 36.571429-36.571429h804.571428c20.004571 0 36.571429 16.566857 36.571429 36.571429z" p-id="10879"></path></svg>
+    </div>
+
+    <div id="sea-nav-dimmer"></div>
+<div class="sea-menu-wrap">
+  
+    <a
+      class="sea-menu-link "
+      
+      href="/articles/"
+    >
+      文章
+    </a>
+  
+
+  <span class="sea-menu-sep">|</span>
+
+  
+  
+
+  
+    <a href="/search" title="Search">
+  <span class="sea-menu-icon" id="sea-search-icon">
+    <svg t="1725410662861" class="sea-svg-icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="5552" xmlns:xlink="http://www.w3.org/1999/xlink" width="200" height="200"><path d="M400.085333 151.210667c-89.059556 0-172.672 47.616-218.197333 124.273777a14.222222 14.222222 0 1 0 24.462222 14.535112c40.433778-68.067556 114.659556-110.364444 193.735111-110.364445a14.222222 14.222222 0 1 0 0-28.444444zM170.197333 336.298667a14.236444 14.236444 0 0 0-17.080889 10.609777c-4.252444 18.147556-6.656 29.397333-6.656 49.592889a14.222222 14.222222 0 1 0 28.444445 0c0-17.137778 1.92-26.083556 5.902222-43.121777a14.222222 14.222222 0 0 0-10.609778-17.080889z" fill="" p-id="5553"></path><path d="M947.384889 821.944889L717.809778 592.384a70.584889 70.584889 0 0 0-16.64-12.472889 346.254222 346.254222 0 0 0 47.36-175.089778c0-192.142222-156.302222-348.444444-348.444445-348.444444-192.128 0-348.444444 156.302222-348.444444 348.444444s156.316444 348.430222 348.444444 348.430223c68.408889 0 132.209778-19.882667 186.083556-54.058667 2.915556 4.821333 6.570667 9.472 10.951111 13.852444l229.575111 229.589334a84.849778 84.849778 0 0 0 60.359111 24.974222 84.821333 84.821333 0 0 0 60.344889-24.974222 84.778667 84.778667 0 0 0 24.974222-60.330667 84.920889 84.920889 0 0 0-24.988444-60.359111zM108.529778 404.835556c0-160.768 130.787556-291.555556 291.555555-291.555556 160.782222 0 291.555556 130.787556 291.555556 291.555556 0 160.782222-130.801778 291.541333-291.555556 291.541333-160.768 0-291.555556-130.759111-291.555555-291.541333z m798.620444 497.578666c-10.766222 10.723556-29.496889 10.723556-40.248889 0L637.340444 672.839111c-1.991111-1.976889-2.730667-3.299556-2.830222-3.299555 0.042667-0.611556 0.824889-6.471111 17.080889-22.698667 16.213333-16.256 22.072889-16.995556 22.257778-17.109333 0.369778 0.113778 1.692444 0.853333 3.740444 2.887111l229.546667 229.560889c5.390222 5.390222 8.334222 12.529778 8.334222 20.138666a28.401778 28.401778 0 0 1-8.32 20.096z" p-id="5554"></path></svg>
+  </span>
+</a>
+  
+
+
+  <span class="sea-menu-icon" id="sea-theme-dark">
+    <svg t="1725413107294" class="sea-svg-icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="10118" xmlns:xlink="http://www.w3.org/1999/xlink" width="200" height="200"><path d="M557.553778 976.355556c-257.265778 0-466.56-207.160889-466.56-464.426667 0-253.923556 206.577778-464.284444 460.501333-464.284445h0.355556c10.766222 0 20.622222 3.953778 25.443555 13.610667 4.878222 9.756444 3.740444 20.394667-2.915555 29.027556-55.722667 72.220444-85.162667 158.108444-85.162667 249.372444 0 225.891556 183.779556 409.386667 409.671111 409.386667l5.248-0.256c10.325333-0.142222 20.977778 5.859556 25.841778 15.644444a28.302222 28.302222 0 0 1-2.915556 30.051556C837.902222 910.08 703.203556 976.355556 557.553778 976.355556zM495.274667 105.016889C299.192889 135.281778 147.882667 306.161778 147.882667 509.809778c0 225.877333 183.779556 409.656889 409.671111 409.656889 108.686222 0 210.403556-42.055111 286.577778-116.977778-231.566222-27.192889-411.804444-224.625778-411.804445-463.36 0-83.427556 21.617778-163.299556 62.947556-234.112z" fill="" p-id="10119"></path><path d="M578.830222 879.132444c-186.865778 0-345.784889-133.418667-377.841778-317.269333a14.222222 14.222222 0 1 1 28.017778-4.878222c29.681778 170.183111 176.810667 293.703111 349.824 293.703111a14.222222 14.222222 0 1 1 0 28.444444zM209.991111 531.2c-7.537778 0-13.838222-6.997333-14.193778-14.606222-0.312889-6.584889-0.483556-13.795556-0.483555-20.465778 0-7.864889 6.357333-14.492444 14.222222-14.492444s14.222222 6.229333 14.222222 14.094222c0 6.229333 0.170667 13.425778 0.455111 19.584 0.369778 7.850667-5.674667 15.886222-13.525333 15.886222h-0.696889z" fill="" p-id="10120"></path><path d="M622.350222 309.930667m-25.344 0a25.344 25.344 0 1 0 50.688 0 25.344 25.344 0 1 0-50.688 0Z" fill="" p-id="10121"></path><path d="M787.072 188.273778m-25.344 0a25.344 25.344 0 1 0 50.688 0 25.344 25.344 0 1 0-50.688 0Z" fill="" p-id="10122"></path><path d="M731.960889 415.303111m-25.344 0a25.344 25.344 0 1 0 50.688 0 25.344 25.344 0 1 0-50.688 0Z" p-id="10123"></path></svg>
+  </span>
+  <span class="sea-menu-icon" id="sea-theme-light">
+    <svg t="1725410359322" class="sea-svg-icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="4274" xmlns:xlink="http://www.w3.org/1999/xlink" width="200" height="200"><path d="M512 768c-141.376 0-256-114.624-256-256s114.624-256 256-256 256 114.624 256 256-114.624 256-256 256z m0-85.333333a170.666667 170.666667 0 1 0 0-341.333334 170.666667 170.666667 0 0 0 0 341.333334zM469.333333 85.333333a42.666667 42.666667 0 1 1 85.333334 0v85.333334a42.666667 42.666667 0 1 1-85.333334 0V85.333333z m0 768a42.666667 42.666667 0 1 1 85.333334 0v85.333334a42.666667 42.666667 0 1 1-85.333334 0v-85.333334zM85.333333 554.666667a42.666667 42.666667 0 1 1 0-85.333334h85.333334a42.666667 42.666667 0 1 1 0 85.333334H85.333333z m768 0a42.666667 42.666667 0 1 1 0-85.333334h85.333334a42.666667 42.666667 0 1 1 0 85.333334h-85.333334zM161.834667 222.165333a42.666667 42.666667 0 0 1 60.330666-60.330666l64 64a42.666667 42.666667 0 0 1-60.330666 60.330666l-64-64z m576 576a42.666667 42.666667 0 0 1 60.330666-60.330666l64 64a42.666667 42.666667 0 0 1-60.330666 60.330666l-64-64z m-515.669334 64a42.666667 42.666667 0 0 1-60.330666-60.330666l64-64a42.666667 42.666667 0 0 1 60.330666 60.330666l-64 64z m576-576a42.666667 42.666667 0 0 1-60.330666-60.330666l64-64a42.666667 42.666667 0 0 1 60.330666 60.330666l-64 64z" p-id="4275"></path></svg>
+  </span>
+
+  <span id="sea-menu-close-icon">
+    <svg t="1725435896874" class="sea-svg-icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="4408" xmlns:xlink="http://www.w3.org/1999/xlink" width="200" height="200"><path d="M556.8 512l265.6-265.6c12.8-12.8 12.8-32 0-44.8s-32-12.8-44.8 0L512 467.2 246.4 201.6c-12.8-12.8-32-12.8-44.8 0s-12.8 32 0 44.8l265.6 265.6-265.6 265.6c-12.8 12.8-12.8 32 0 44.8 6.4 6.4 12.8 9.6 22.4 9.6s16-3.2 22.4-9.6l265.6-265.6 265.6 265.6c6.4 6.4 16 9.6 22.4 9.6s16-3.2 22.4-9.6c12.8-12.8 12.8-32 0-44.8L556.8 512z" p-id="4409"></path></svg>
+  </span>
+</div>
+  </div>
+</nav>
+  </header>
+  <main id="sea-main-wrapper" data-pagefind-body>
+    <article class="sea-page-card-wrapper">
+  <header class="sea-article-header">
+    <h1 class="sea-article-title">透過 NS 懸空委派 (Dangling NS) 完成網域接管</h1>
+    
+      <div class="sea-post-meta sea-post-meta__center">
+        <div class="sea-post-time">
+  <svg t="1716964550804" class="sea-svg-icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="2621" xmlns:xlink="http://www.w3.org/1999/xlink" width="200" height="200"><path d="M805.49888 981.49888l-602.3168-0.76288c-86.59456-8.192-154.56768-81.3056-154.56768-170.01472L48.6144 291.73248c0-94.1568 76.60032-170.75712 170.7776-170.75712l586.10176 0c94.1568 0 170.73152 76.60032 170.73152 170.75712L976.22528 810.7008C976.2304 904.87296 899.63008 981.49888 805.49888 981.49888L805.49888 981.49888zM219.3664 190.57152c-55.79776 0-101.20192 45.38368-101.20192 101.18144l0 518.96832c0 55.79776 45.40416 101.20704 101.20192 101.20704l586.13248 0c55.77728 0 101.16096-45.40928 101.16096-101.20704L906.65984 291.73248c0-55.79776-45.38368-101.18656-101.16096-101.18656L219.3664 190.54592 219.3664 190.57152zM698.84416 290.51904c-25.60512 0-46.38208-20.77696-46.38208-46.38208l0-158.6688c0-25.6 20.77696-46.38208 46.38208-46.38208 25.6 0 46.38208 20.78208 46.38208 46.38208L745.22624 244.1216C745.22624 269.7472 724.46976 290.51904 698.84416 290.51904L698.84416 290.51904zM315.65824 290.51904c-25.60512 0-46.38208-20.77696-46.38208-46.38208l0-158.6688c0-25.6 20.77696-46.38208 46.38208-46.38208 25.6 0 46.38208 20.78208 46.38208 46.38208L362.04032 244.1216C362.04032 269.7472 341.28896 290.51904 315.65824 290.51904L315.65824 290.51904zM534.8864 794.78784l-44.27264 0c-25.6 0-46.38208-20.77696-46.38208-46.38208 0-25.6 20.78208-46.38208 46.38208-46.38208l44.27264 0c25.6 0 46.38208 20.78208 46.38208 46.38208C581.26848 774.01088 560.4864 794.78784 534.8864 794.78784L534.8864 794.78784zM930.79552 452.608 121.24672 452.608c-25.60512 0-46.38208-20.78208-46.38208-46.38208 0-25.60512 20.77696-46.38208 46.38208-46.38208l809.5744 0c25.6 0 46.38208 20.77696 46.38208 46.38208C977.2032 431.82592 956.42624 452.608 930.79552 452.608L930.79552 452.608zM327.92576 649.03168l-44.27264 0c-25.6 0-46.38208-20.78208-46.38208-46.38208 0-25.60512 20.78208-46.38208 46.38208-46.38208l44.27264 0c25.6 0 46.38208 20.77696 46.38208 46.38208C374.30784 628.25472 353.52576 649.03168 327.92576 649.03168L327.92576 649.03168zM534.8864 649.03168l-44.27264 0c-25.6 0-46.38208-20.78208-46.38208-46.38208 0-25.60512 20.78208-46.38208 46.38208-46.38208l44.27264 0c25.6 0 46.38208 20.77696 46.38208 46.38208S560.4864 649.03168 534.8864 649.03168L534.8864 649.03168zM741.27872 649.03168l-44.26752 0c-25.60512 0-46.38208-20.78208-46.38208-46.38208 0-25.60512 20.77696-46.38208 46.38208-46.38208l44.26752 0c25.60512 0 46.38208 20.77696 46.38208 46.38208C787.6608 628.25472 766.90944 649.03168 741.27872 649.03168L741.27872 649.03168zM327.92576 794.78784l-44.27264 0c-25.6 0-46.38208-20.77696-46.38208-46.38208 0-25.6 20.78208-46.38208 46.38208-46.38208l44.27264 0c25.6 0 46.38208 20.78208 46.38208 46.38208C374.30784 774.01088 353.52576 794.78784 327.92576 794.78784L327.92576 794.78784zM741.27872 794.78784l-44.26752 0c-25.60512 0-46.38208-20.77696-46.38208-46.38208 0-25.6 20.77696-46.38208 46.38208-46.38208l44.26752 0c25.60512 0 46.38208 20.78208 46.38208 46.38208C787.6608 774.01088 766.90944 794.78784 741.27872 794.78784L741.27872 794.78784z" p-id="2622"></path></svg>
+  <time datetime="2026-11-29T05:36:19.000Z">2026-11-29</time>
+</div>
+        
+        
+  <div class="sea-post-tags">
+    <svg t="1716964811431" class="sea-svg-icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="6117" xmlns:xlink="http://www.w3.org/1999/xlink" width="200" height="200"><path d="M384 977.152c-20.5312 0-39.8336-7.9872-54.3232-22.4256l-260.4032-260.4032c-14.4896-14.4896-22.4256-33.7408-22.4256-54.3232s7.9872-39.8336 22.4256-54.3232l439.6032-439.6032c24.9344-24.9344 70.2464-43.7248 105.5232-43.7248h230.4c42.3424 0 76.8 34.4576 76.8 76.8v230.4c0 35.2256-18.7904 80.5888-43.6736 105.5232l-439.6032 439.6032a76.1856 76.1856 0 0 1-54.3232 22.4256zM614.4 153.6c-21.248 0-54.272 13.6704-69.2736 28.7232l-439.6032 439.6032c-4.8128 4.8128-7.424 11.2128-7.424 18.1248s2.6624 13.312 7.424 18.0736l260.4032 260.4032c4.8128 4.8128 11.2128 7.424 18.1248 7.424s13.312-2.6624 18.1248-7.424l439.6032-439.6032c15.0016-15.0016 28.7232-48.0768 28.7232-69.3248V179.2a25.6 25.6 0 0 0-25.6-25.6h-230.4z" p-id="6118"></path><path d="M742.4 358.4c-42.3424 0-76.8-34.4576-76.8-76.8S700.0576 204.8 742.4 204.8s76.8 34.4576 76.8 76.8S784.7424 358.4 742.4 358.4z m0-102.4a25.6 25.6 0 1 0 0 51.2 25.6 25.6 0 0 0 0-51.2z" p-id="6119"></path></svg>
+    <a class="tag-link" href="/tags/DNS/" rel="tag">DNS</a> , <a class="tag-link" href="/tags/%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/" rel="tag">網域接管</a>
+  </div>
+
+        
+      </div>
+    
+  </header>
+  <div class="sea-doc">
+    
+    <div class="sea-article-content">
+      <h2 id="前言"><a href="#前言" class="headerlink" title="前言"></a>前言</h2><p>大家好，我是 Dinlon OwO&#x2F;</p>
+<p>近期在研究一些關於台灣的資安議題時，發現了一些相對少見的漏洞類型。這些漏洞雖然並非新興的攻擊手法，但相關的中文技術文獻相對較少，因此希望透過文章的方式，記錄研究過程中所學習到的知識。</p>
+<p>本篇文章所要介紹的是 NS 懸空委派（Dangling NS）。這類漏洞有趣的地方在於，攻擊者不需要取得目標網域的所有權，也不需要入侵任何伺服器，僅透過 DNS 委派關係中的配置設定，便有機會透過取得目標網域的解析控制權，以達成<strong>網域接管</strong>（Domain Takeover）。</p>
+<p>本篇文章將從 DNS 的基本運作原理開始，介紹甚麼是 NS 懸空委派、漏洞形成的原因與可利用條件，最後實際操作展示如何完成網域接管。</p>
+<p>如果你已經知道甚麼是 Dangling NS，<a href="#%E5%AF%A6%E9%A9%97">點我進入實驗段落</a>。</p>
+<h2 id="原理說明"><a href="#原理說明" class="headerlink" title="原理說明"></a>原理說明</h2><h3 id="DNS-解析流程"><a href="#DNS-解析流程" class="headerlink" title="DNS 解析流程"></a>DNS 解析流程</h3><p>DNS（Domain Name System）是一套階層式的分散式資料庫，主要的工作是把人類好記的網域名稱轉換成機器使用的 IP 位址。資料以「紀錄」（Resource Record）的形式存放，其中最常見的是 A 紀錄與 AAAA 紀錄，分別把名稱對應到 IPv4 與 IPv6 位址。</p>
+<p>一次 DNS 查詢會牽涉到兩種伺服器：</p>
+<ul>
+<li><strong>遞迴解析器（Recursive Resolver）</strong>：替使用者跑完整個查詢流程並快取結果的伺服器，例如 ISP 提供的 DNS，或是 <code>8.8.8.8</code>、<code>1.1.1.1</code> 這類公共 DNS。</li>
+<li><strong>權威伺服器（Authoritative Name Server）</strong>：實際存放紀錄的伺服器，只回答自己負責的範圍。</li>
+</ul>
+<p>沒有任何一台伺服器擁有全世界的紀錄，因此解析器必須從根開始一層一層往下問。以查詢 <code>www.dinlon5566.com</code> 的 A 紀錄為例，在沒有快取的情況下，流程如下：</p>
+<ol>
+<li>使用者向遞迴解析器詢問 <code>www.dinlon5566.com</code> 的 A 紀錄。</li>
+<li>解析器詢問根伺服器。根伺服器不知道答案，但知道 <code>.com</code> 由哪些名稱伺服器負責，於是回覆這份名單。</li>
+<li>解析器詢問 <code>.com</code> 的伺服器。它同樣不知道答案，但知道 <code>dinlon5566.com</code> 由哪些名稱伺服器負責，於是回覆這份名單。</li>
+<li>解析器詢問 <code>dinlon5566.com</code> 的權威伺服器，取得 A 紀錄。</li>
+<li>解析器把答案回覆給使用者，並依照紀錄的 TTL 快取一段時間。</li>
+</ol>
+<p><img src="/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/dns-resolution.svg" alt="DNS 解析流程"></p>
+<p>第 2、3 步的回覆稱為轉介（referral）：上層伺服器告訴解析器下一步該去問誰。解析器把名單上的伺服器所回覆的內容當作權威答案。這個 “指路” 的機制就是 “委派” ，也是 Dangling NS 的根源。</p>
+<h3 id="Zone-與委派"><a href="#Zone-與委派" class="headerlink" title="Zone 與委派"></a>Zone 與委派</h3><p>NS （Name Server）紀錄的用途，是指出某一段網域名稱由哪些名稱伺服器負責。上一節中根伺服器與 <code>.com</code> 伺服器所回覆的名單，就是一組 NS 紀錄。</p>
+<p>要理解 NS 紀錄，得先區分網域（domain）與區域（zone）。網域是名稱空間中的一個節點加上其下的所有名稱，zone 則是其中由同一組權威伺服器管理的部分，兩者的範圍不一定相同。<code>dinlon5566.com</code> 的管理者可以把 <code>dnslab.dinlon5566.com</code> 這一段切出去，交給另一組名稱伺服器管理，此時 <code>dnslab.dinlon5566.com</code> 就成為一個獨立的 zone。這個動作稱為委派（delegation），做法是在父層 zone 中為子網域加上 NS 紀錄：</p>
+<pre class="language-none"><code class="language-none">; dinlon5566.com zone（父層）
+dnslab.dinlon5566.com.    3600    IN    NS    ns1.z-0.cc.</code></pre>
+
+<p>加上這筆紀錄之後，只要查詢的名稱是 <code>dnslab.dinlon5566.com</code> 或位於其下（例如 <code>app.dnslab.dinlon5566.com</code>），<code>dinlon5566.com</code> 的權威伺服器都不會自己回答，而是轉介到 <code>ns1.z-0.cc</code>。這些名稱最後解析到哪裡，完全由這台伺服器決定。</p>
+<p><img src="/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/image-20261129012956512.png" alt="image-20261129012956512"></p>
+<p>同一組 NS 紀錄其實會出現在兩個地方：</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>父層 NS</th>
+<th>子層 NS</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>存放位置</td>
+<td>父層 zone（<code>dinlon5566.com</code>）</td>
+<td>子層 zone（<code>dnslab.dinlon5566.com</code>）的頂點</td>
+</tr>
+<tr>
+<td>性質</td>
+<td>委派資訊，非權威資料</td>
+<td>權威資料</td>
+</tr>
+<tr>
+<td>作用</td>
+<td>告訴解析器去哪裡找子層 zone</td>
+<td>子層 zone 宣告自己的名稱伺服器</td>
+</tr>
+</tbody></table>
+<p><img src="/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/zone-delegation.svg" alt="Zone 與委派"></p>
+<p>解析器要找到子層 zone，依靠的是父層 NS。而 DNS 協定並不會檢查父層 NS 所指向的伺服器是否存在、是否真的在為這個 zone 提供服務，也不會檢查父層與子層的 NS 是否一致。父層 zone 的管理者寫了什麼，解析器就照著走。</p>
+<p>網域本身的委派也是同樣的道理，只是父層換成了頂級網域（TLD）：在註冊商後台設定的 Name Server，會被寫進 <code>.com</code> 這類 TLD 的 zone，成為 <code>dinlon5566.com</code> 的父層 NS。所以委派存在於兩個層級，一個是註冊商層級的整個網域，另一個是自己 zone 裡的子網域。</p>
+<p>最後是膠合紀錄（glue record）。當 NS 所指向的主機名稱位於被委派的 zone 之內時會出現循環：要查 <code>ns1.dnslab.dinlon5566.com</code> 的位址，得先問 <code>dnslab.dinlon5566.com</code> 的名稱伺服器，也就是 <code>ns1.dnslab.dinlon5566.com</code> 自己。父層因此必須連同位址一併提供，這筆附帶的位址紀錄就是膠合紀錄：</p>
+<pre class="language-none"><code class="language-none">; dinlon5566.com zone（父層）
+dnslab.dinlon5566.com.        3600    IN    NS    ns1.dnslab.dinlon5566.com.
+ns1.dnslab.dinlon5566.com.    3600    IN    A     192.0.2.53</code></pre>
+
+<p>反過來說，如果 NS 指向的是其他網域底下的主機名稱（如前面的 <code>ns1.z-0.cc</code>），就不需要膠合紀錄，解析器會另外去解析這個名稱。這代表 <code>dnslab.dinlon5566.com</code> 的解析結果取決於 <code>z-0.cc</code> 這個網域：誰控制了 <code>z-0.cc</code>，誰就能決定 <code>ns1.z-0.cc</code> 指向哪一台主機。</p>
+<h3 id="什麼是-Dangling-NS"><a href="#什麼是-Dangling-NS" class="headerlink" title="什麼是 Dangling NS"></a>什麼是 Dangling NS</h3><p>Dangling NS（NS 懸空委派）指的是：父層的委派還在，但 NS 所指向的名稱伺服器已經不再為這個 zone 提供服務。可能是 NS 的主機名稱已經無法解析，也可能是伺服器還在，但上面已經沒有這個 zone 的資料。</p>
+<p>委派指向無法提供權威回應的伺服器，在 DNS 術語中稱為 lame delegation。單看這個狀態，後果只是解析失敗：使用者查詢 <code>dnslab.dinlon5566.com</code> 會得到 <code>SERVFAIL</code>。會落入這種狀態的多半是已經停用的子網域，所以管理者通常不會察覺。</p>
+<p>問題在於 NS 所指向的目標能不能被其他人取得。如果可以，情況就從「解析失敗」變成「解析結果由他人決定」：</p>
+<ol>
+<li>攻擊者取得 NS 所指向的目標，例如註冊已經過期的 <code>z-0.cc</code>。</li>
+<li>攻擊者架設權威伺服器，讓 <code>ns1.z-0.cc</code> 指向它，並在上面建立 <code>dnslab.dinlon5566.com</code> 的 zone，內容自訂。</li>
+<li>解析器查詢 <code>dnslab.dinlon5566.com</code> 底下的名稱時，照著 <code>dinlon5566.com</code> 的父層 NS 被轉介到 <code>ns1.z-0.cc</code>，也就是攻擊者的伺服器。</li>
+<li>解析器把攻擊者的回覆當作權威答案，回給使用者並快取。</li>
+</ol>
+<p><img src="/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/dangling-ns.svg" alt="正常委派、懸空委派與遭到接管的比較"></p>
+<p>整個過程中，攻擊者沒有碰過受害者的任何系統。<code>dinlon5566.com</code> zone 裡的 NS 紀錄是管理者自己設定的，從頭到尾沒有被竄改，攻擊者只是成為了這筆紀錄所指向的對象。</p>
+<h3 id="影響"><a href="#影響" class="headerlink" title="影響"></a>影響</h3><p>由於名稱可由任何人重新註冊。攻擊者只要註冊同名資源，就能完全控制回應給使用者的內容。過程不需入侵任何主機，機關端的伺服器與日誌也不會出現異常，因此難以察覺。</p>
+<p>接管後可能造成以下影響：</p>
+<ol>
+<li><strong>以官方網域進行釣魚與詐騙</strong>：釣魚頁面的網址是貨真價實的官方子網域，還能配上有效的 TLS 憑證。使用者平常被教導用「看網址、看鎖頭」來辨識真偽，在這裡完全失效；以網域信譽為依據的過濾機制也比較不容易攔下。</li>
+<li><strong>散布假訊息</strong>：攻擊者可以用官方網域發布偽造的公告或新聞稿。連結在社群平台與通訊軟體上顯示的是官方網域，可信度遠高於一般的假網站。</li>
+<li><strong>散布惡意程式</strong>：把惡意檔案放在官方網域底下提供下載，或偽裝成軟體更新與表單附件。官方網域往往已經被列入組織的白名單，檔案比較容易通過網址過濾。</li>
+<li><strong>竊取 Cookie 與劫持登入狀態</strong>：如果主站把 cookie 的 <code>Domain</code> 設為父網域，瀏覽器造訪被接管的子網域時也會送出這些 cookie，攻擊者的伺服器可以直接收到，包含標記為 <code>HttpOnly</code> 的 cookie。反過來，子網域也能寫入作用於父網域的 cookie，用來覆蓋或固定使用者的工作階段。</li>
+<li><strong>繞過既有安全機制</strong>：許多防護是以「同一個網域底下的來源可以信任」為前提，例如 CORS 允許的來源、CSP 允許載入的來源，以及 OAuth 的 <code>redirect_uri</code> 白名單。只要規則寫的是 <code>*.dinlon5566.com</code> 這類萬用字元，被接管的子網域就自動落在信任範圍內。子網域與主站也屬於同一個站台（same-site），所以 <code>SameSite</code> cookie 的保護對它同樣不成立。</li>
+<li><strong>偽造電子郵件</strong>：攻擊者可以替這個子網域設定 MX、SPF、DKIM 與 DMARC 紀錄，因此能以 <code>@dnslab.dinlon5566.com</code> 收信與寄信，寄出的信件可以通過寄件者驗證。能收信也代表可以通過以電子郵件進行的帳號驗證與密碼重設。</li>
+<li><strong>網域信譽受損</strong>：子網域被用於上述濫用之後，可能被瀏覽器的安全瀏覽機制、郵件服務或威脅情資標記，連帶影響同一個網域下的正常服務。對機關而言，還要加上事後澄清與民眾信任的成本。</li>
+</ol>
+<p>這類問題在現實中並不罕見。2017 年，研究員 Matthew Bryant 發現 <code>.io</code> 頂級網域的七台權威名稱伺服器當中，有四台所使用的網域可以被註冊，他註冊之後，理論上足以影響所有 <code>.io</code> 網域的解析。2024 年 Infoblox 與 Eclypsium 揭露的 Sitting Ducks 攻擊，利用的則是託管 DNS 服務上的懸空委派，估計自 2018 年以來已有超過三萬個網域遭到劫持。兩個案例的出處都列在文末的參考資料。</p>
+<h3 id="成因分類"><a href="#成因分類" class="headerlink" title="成因分類"></a>成因分類</h3><p><strong>一、NS 指向的網域過期，可被重新註冊</strong></p>
+<p>子網域曾經委派給自架的名稱伺服器，或是委派給廠商、舊品牌、被併購公司的網域，後來該網域沒有續約。任何人只要重新註冊這個網域，就能決定其下的主機名稱指向哪裡，也就取得了名稱伺服器的身分。</p>
+<p>這種情況的特徵是查詢 NS 的主機名稱會得到 <code>NXDOMAIN</code>，而且該網域處於可註冊的狀態。本文的實驗示範的就是這個類型。</p>
+<p><strong>二、託管 DNS 服務上的 zone 被刪除，委派卻沒有移除</strong></p>
+<p>子網域委派給雲端的託管 DNS 服務，專案結束後刪除了服務上的 zone，卻忘了移除父層的 NS 紀錄。此時 NS 的主機名稱仍然可以解析，伺服器也還在運作，只是對這個 zone 的查詢會回覆 <code>REFUSED</code> 或 <code>SERVFAIL</code>。</p>
+<p>託管 DNS 的名稱伺服器由眾多客戶共用，因此攻擊者可以用自己的帳號在同一家服務商建立同名的 zone。只要這個 zone 被放到父層 NS 所列的其中一台伺服器上，該伺服器就會開始以攻擊者的內容回應。有些服務商讓所有客戶共用同一組名稱伺服器，建立同名的 zone 就會命中；有些則是從伺服器池中分配（例如 Amazon Route 53 會為每個 zone 分配四台名稱伺服器），攻擊者必須反覆建立 zone，直到分配到相同的伺服器為止。</p>
+<p>這個類型能否利用取決於服務商的防護，例如要求驗證網域所有權，或是避免同名的 zone 被分配到相同的伺服器。各家做法不同，也會隨時間調整，需要個別確認。社群維護的 can-i-take-over-dns 專案整理了各服務商的狀況，可以作為參考。</p>
+<p><strong>三、NS 紀錄打錯字</strong></p>
+<p>設定委派時把名稱伺服器的網域打錯，而打錯後的網域剛好沒有人註冊。這種情況本質上與第一種相同，差別在於它從設定的那一刻起就是懸空的。它通常只發生在多筆 NS 當中的一筆，其餘的 NS 正常運作，服務看起來沒有異狀，所以可以存在很久而沒有人發現。</p>
+<p>除了以上三種，NS 主機名稱的 A 紀錄指向已釋出的雲端 IP 也會造成類似的問題，但攻擊者必須取得同一個 IP 位址，難度高出許多，本文不另外討論。</p>
+<h3 id="可利用條件與限制"><a href="#可利用條件與限制" class="headerlink" title="可利用條件與限制"></a>可利用條件與限制</h3><p>Dangling NS 要能夠被利用，必須同時滿足三個條件：</p>
+<ol>
+<li>父層的委派仍然存在。</li>
+<li>委派中至少有一筆 NS 所指向的目標已經失效。</li>
+<li>失效的目標可以被攻擊者取得。</li>
+</ol>
+<p>第三點是關鍵。如果名稱伺服器只是暫時故障，或網域雖然過期但還在贖回期（Redemption Grace Period）內、尚未開放註冊，都只是 lame delegation，不構成接管。</p>
+<p>即使三個條件都成立，實際影響還會受到以下幾個因素左右。</p>
+<p><strong>影響範圍限於被委派的 zone</strong></p>
+<p>攻擊者取得的是被委派出去的那個 zone，也就是 <code>dnslab.dinlon5566.com</code> 及其下的所有名稱，而不是整個 <code>dinlon5566.com</code>。只有當懸空的是註冊商層級的 NS 時，受影響的才會是整個網域。</p>
+<p><strong>只有部分 NS 懸空時，接管是機率性的</strong></p>
+<p>一個 zone 通常會有兩筆以上的 NS。如果只有其中一筆懸空，解析器仍會在所有 NS 之間挑選（挑選方式依實作而異，多半會參考回應時間），所以只有一部分的查詢會送到攻擊者的伺服器。</p>
+<p>不過這不代表影響有限。攻擊者可以為回覆的紀錄設定很長的 TTL，讓命中的結果在解析器的快取中停留更久。攻擊者的伺服器也可以在回覆中宣告自己是這個 zone 唯一的名稱伺服器；子層 NS 屬於權威資料，可信度高於父層的委派資訊，部分解析器會用它取代快取中的 NS 名單，之後的查詢便全數送往攻擊者的伺服器，直到快取過期。</p>
+<p><strong>DNSSEC</strong></p>
+<p>如果父層 zone 有簽署，而且為這個委派放了 DS 紀錄，會進行驗證的解析器就會要求子層的回覆帶有與 DS 相符的簽章。攻擊者沒有對應的私鑰，回覆會驗證失敗，使用者得到的是 <code>SERVFAIL</code> 而不是攻擊者的紀錄。</p>
+<p>但這層保護有兩個前提。第一，解析器必須啟用 DNSSEC 驗證。第二，委派必須有 DS 紀錄。父層的 NS 紀錄本身不會被簽署，如果委派沒有搭配 DS，即使父層 zone 有簽署，解析器也會把子層視為未簽署的 zone 而直接接受回覆。</p>
+<p><strong>快取與 TTL</strong></p>
+<p>接管不會立刻對所有人生效。解析器可能還快取著先前的失敗結果，例如 NS 主機名稱不存在的 <code>NXDOMAIN</code>，要等這些快取過期之後才會重新查詢。同樣地，受害者移除懸空的 NS 紀錄之後，攻擊者的紀錄也還會留在各地解析器的快取裡，直到 TTL 到期為止。</p>
+<h3 id="與-Dangling-CNAME-的差異"><a href="#與-Dangling-CNAME-的差異" class="headerlink" title="與 Dangling CNAME 的差異"></a>與 Dangling CNAME 的差異</h3><p>提到子網域接管（Subdomain Takeover），多數人想到的是 Dangling CNAME：CNAME 指向一個已經被刪除的雲端服務資源，攻擊者重新建立同名的資源，就能在這個主機名稱上放置自己的內容。Dangling NS 的概念相近，但取得的權限高出一個層級。</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Dangling CNAME</th>
+<th>Dangling NS</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>懸空的對象</td>
+<td>CNAME 指向的服務資源</td>
+<td>NS 指向的名稱伺服器</td>
+</tr>
+<tr>
+<td>攻擊者取得的</td>
+<td>單一主機名稱上的服務內容</td>
+<td>整個被委派 zone 的解析權</td>
+</tr>
+<tr>
+<td>可控制的 DNS 紀錄</td>
+<td>無</td>
+<td>任意類型（A、AAAA、MX、TXT、CAA 等）</td>
+</tr>
+<tr>
+<td>影響的名稱</td>
+<td>該主機名稱</td>
+<td>該 zone 及其下的所有名稱，並可任意新增</td>
+</tr>
+<tr>
+<td>能做的事</td>
+<td>受限於該服務平台提供的功能</td>
+<td>幾乎不受限，攻擊者就是權威伺服器</td>
+</tr>
+</tbody></table>
+<p>Dangling CNAME 的攻擊者只能控制一個主機名稱背後的服務，能做什麼取決於服務平台。Dangling NS 的攻擊者控制的是 DNS 本身，因此可以把名稱指向任何主機、設定 MX 紀錄接收郵件、通過以 TXT 紀錄進行的網域所有權驗證，也能通過憑證機構的 DNS 驗證，取得包含萬用字元在內的有效 TLS 憑證。實驗的「接管後的影響」一節會示範其中一部分。</p>
+<p>兩者的偵測方式也不同。Dangling CNAME 通常能從服務平台的錯誤頁面辨識，Dangling NS 則沒有網頁可看，只會表現為解析失敗，必須從 DNS 的回應碼與委派鏈來判斷，這也是它較少被注意到的原因之一。</p>
+<h2 id="實驗"><a href="#實驗" class="headerlink" title="實驗"></a>實驗</h2><h3 id="實驗架構與角色"><a href="#實驗架構與角色" class="headerlink" title="實驗架構與角色"></a>實驗架構與角色</h3><p>這次實驗用到兩個網域與一台主機。</p>
+<table>
+<thead>
+<tr>
+<th>角色</th>
+<th>實驗中的對應</th>
+<th>說明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>受害網域</td>
+<td><code>dinlon5566.com</code></td>
+<td>DNS 代管在 Cloudflare</td>
+</tr>
+<tr>
+<td>被委派的子網域</td>
+<td><code>dnslab.dinlon5566.com</code></td>
+<td>以 NS 紀錄委派給 <code>ns1.z-0.cc</code></td>
+</tr>
+<tr>
+<td>NS 網域</td>
+<td><code>z-0.cc</code></td>
+<td>扮演「已經過期、可被註冊」的網域，同樣放在 Cloudflare</td>
+</tr>
+<tr>
+<td>攻擊者主機</td>
+<td><code>139.162.21.130</code></td>
+<td>Linode 上的 VPS，系統為 Ubuntu 24.04</td>
+</tr>
+</tbody></table>
+<p>每個域名 8 美元，VPS 選用 Share CPU 1 GB ，總價格約 18 USD。另外請不要攻擊真實網域。</p>
+<p>在本次實驗中，<code>dinlon5566.com</code> 把 <code>dnslab</code> 委派給 <code>ns1.z-0.cc</code>，而 <code>ns1.z-0.cc</code> 背後是誰，決定了這個子網域的解析結果。</p>
+<p>以下的指令都是在 VPS 上以 root 身分執行。</p>
+<h3 id="準備實驗材料"><a href="#準備實驗材料" class="headerlink" title="準備實驗材料"></a>準備實驗材料</h3><ul>
+<li>兩個網域：一個當受害網域，一個當 NS 網域。兩個我都放在 Cloudflare 管理 DNS。</li>
+<li>一台有公開 IP 的主機或 VPS，這裡用的是 Linode。主機的防火牆需要開放 53（TCP 與 UDP）供 DNS 使用，以及 80 與 443 供後面的網站與憑證申請使用。</li>
+<li>在 VPS 上下載查詢工具 <code>dig</code>：</li>
+</ul>
+<pre class="language-none"><code class="language-none">apt update
+apt install -y bind9-dnsutils
+dig -v</code></pre>
+
+<h3 id="建立漏洞環境"><a href="#建立漏洞環境" class="headerlink" title="建立漏洞環境"></a>建立漏洞環境</h3><p>第一步是做出一個懸空的委派。在 <code>dinlon5566.com</code> 的 DNS 設定中新增一筆 NS 紀錄，把 <code>dnslab</code> 委派給 <code>ns1.z-0.cc</code>：</p>
+<p><img src="/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/image-20261129012956512.png" alt="在 Cloudflare 新增 dnslab 的 NS 紀錄"></p>
+<p>此時 <code>z-0.cc</code> 底下並沒有 <code>ns1</code> 這筆紀錄，所以 <code>ns1.z-0.cc</code> 無法解析，委派就處於懸空狀態。</p>
+<p>真實的案例中，懸空通常是整個 NS 網域過期而且沒有人註冊。這裡的 <code>z-0.cc</code> 已在我名下，只是 <code>ns1</code> 紀錄不存在，因此對解析器來說兩者的結果都是找不到名稱伺服器。</p>
+<h3 id="偵查"><a href="#偵查" class="headerlink" title="偵查"></a>偵查</h3><p>從外部看，懸空委派的第一個徵兆是解析失敗。直接查詢這個子網域，回應的 <code>status</code> 會是 <code>SERVFAIL</code>。</p>
+<pre class="language-none"><code class="language-none">dig dnslab.dinlon5566.com</code></pre>
+
+<p>(這邊忘記截圖，所以用另外一個網域 QQ)</p>
+<p><img src="/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/image-20261129131916924.png" alt="image-20261129131916924"></p>
+<p><code>SERVFAIL</code> 只代表解析過程出了問題，要知道問題出在哪裡，得沿著委派鏈往上查。先找出父層網域的名稱伺服器：</p>
+<pre class="language-none"><code class="language-none">dig NS dinlon5566.com</code></pre>
+
+<p><img src="/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/image-20261129112446962.png" alt="查詢 dinlon5566.com 的 NS 紀錄"></p>
+<p><code>dinlon5566.com</code> 由 Cloudflare 的兩台名稱伺服器負責。接著直接詢問其中一台，並加上 <code>+norecurse</code> 要求它只回答自己知道的內容：</p>
+<pre class="language-none"><code class="language-none">dig @armfazh.ns.cloudflare.com. dnslab.dinlon5566.com NS +norecurse</code></pre>
+
+<p><img src="/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/image-20261129112515918.png" alt="向父層的權威伺服器查詢 dnslab 的 NS 紀錄"></p>
+<p>回應中有兩個重點：</p>
+<ul>
+<li><code>flags</code> 裡沒有 <code>aa</code>，而且 NS 紀錄出現在 AUTHORITY SECTION 而不是 ANSWER SECTION，表示這是一筆轉介，也就是原理章節提到的父層 NS。</li>
+<li>委派的對象是 <code>ns1.z-0.cc</code>。</li>
+</ul>
+<p>最後用 <code>+trace</code> 從根開始走完整個解析流程：</p>
+<pre class="language-none"><code class="language-none">dig +trace dnslab.dinlon5566.com</code></pre>
+
+<p><img src="/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/image-20261129112604841.png" alt="dig +trace 的完整輸出"></p>
+<p>關鍵在輸出的最後一段：<code>dinlon5566.com</code> 的權威伺服器把查詢轉介到 <code>ns1.z-0.cc</code>，但 <code>dig</code> 找不到這個名稱的位址，解析到此中斷。委派存在，而名稱伺服器不存在，因此我們確定這就是懸空委派。</p>
+<p>這段輸出還透露了另一件事。<code>dinlon5566.com</code> 在 <code>.com</code> 有 DS 紀錄，代表這個網域啟用了 DNSSEC；但 <code>dnslab.dinlon5566.com</code> 的 NSEC 紀錄所列的類型只有 <code>NS RRSIG NSEC</code>，沒有 DS，表示父層並沒有為這個委派建立信任鏈。這正是「父層有簽署、委派卻沒有搭配 DS」的情況，DNSSEC 在這裡不提供任何保護( 部分單位會將此視為已受保護而駁回通報 )。</p>
+<p>最後要確認的是可利用條件中的第三點：NS 所指向的網域能不能被取得。真實情況下可以查詢 <code>ns1.z-0.cc</code> 是否回覆 <code>NXDOMAIN</code>，再用 whois（需另外安裝 <code>whois</code> 套件）或註冊商的搜尋功能確認 <code>z-0.cc</code> 是否開放註冊：</p>
+<pre class="language-none"><code class="language-none">dig ns1.z-0.cc
+whois z-0.cc</code></pre>
+
+<p>不過 <code>z-0.cc</code> 本來就是我的網域，所以這一步直接視為已經取得。</p>
+<h3 id="網域接管"><a href="#網域接管" class="headerlink" title="網域接管"></a>網域接管</h3><p><strong>1. 讓 <code>ns1.z-0.cc</code> 指向自己的主機</strong></p>
+<p>取得 <code>z-0.cc</code> 之後，在它的 DNS 設定中新增一筆 A 紀錄，把 <code>ns1</code> 指向 VPS 的 IP。如果目標的委派列了兩筆以上的 NS，而且都在這個網域底下，就為每個名稱各建立一筆指向同一個 IP 的紀錄。</p>
+<p><img src="/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/image-20261129112757422.png" alt="在 z-0.cc 新增 ns1 的 A 紀錄"></p>
+<p>使用 Cloudflare 的話，Proxy 狀態必須關閉（僅 DNS 的灰雲）。若開啟 Proxy ，這個名稱會解析到 Cloudflare 的位址，而 Cloudflare 不會轉送 53 連接埠的 DNS 流量，查詢就到不了我們的主機。</p>
+<p><strong>2. 安裝 BIND</strong></p>
+<pre class="language-none"><code class="language-none">apt install -y bind9</code></pre>
+
+<p><strong>3. 設定為純權威伺服器</strong></p>
+<pre class="language-none"><code class="language-none">vim &#x2F;etc&#x2F;bind&#x2F;named.conf.options</code></pre>
+
+<pre class="language-none"><code class="language-none">options &#123;
+    directory &quot;&#x2F;var&#x2F;cache&#x2F;bind&quot;;
+    recursion no;
+    allow-query &#123; any; &#125;;
+    listen-on &#123; any; &#125;;
+    listen-on-v6 &#123; any; &#125;;
+&#125;;</code></pre>
+
+<p><code>recursion no</code> 讓這台伺服器只回答自己負責的 zone，不替別人做遞迴查詢，避免成為開放式解析器被用於反射式DDOS。</p>
+<p><strong>4. 宣告負責的 zone</strong></p>
+<pre class="language-none"><code class="language-none">vim &#x2F;etc&#x2F;bind&#x2F;named.conf.local</code></pre>
+
+<p>加入：</p>
+<pre class="language-none"><code class="language-none">zone &quot;dnslab.dinlon5566.com&quot; &#123;
+    type primary;
+    file &quot;&#x2F;etc&#x2F;bind&#x2F;db.dinlon5566&quot;;
+&#125;;</code></pre>
+
+<p><strong>5. 撰寫 zone 檔</strong></p>
+<pre class="language-none"><code class="language-none">vim &#x2F;etc&#x2F;bind&#x2F;db.dinlon5566</code></pre>
+
+<p>內容如下，<code>139.162.21.130</code> 請換成自己主機的 IP。注意結尾帶點的名稱（例如 <code>ns1.z-0.cc.</code>），少了這個點，BIND 會在後面接上 zone 的名稱：</p>
+<pre class="language-none"><code class="language-none">$TTL 60
+@   IN SOA ns1.z-0.cc. admin.dnslab.dinlon5566.com. (
+        2026120101 ; serial
+        3600       ; refresh
+        600        ; retry
+        1209600    ; expire
+        60 )       ; negative TTL
+    IN NS   ns1.z-0.cc.
+    IN A    139.162.21.130
+    IN TXT  &quot;Dangling NS POC&quot;
+www IN A    139.162.21.130</code></pre>
+
+<p>這個 zone 的內容完全由我們決定。這裡放了三筆紀錄：zone 頂點的 A 紀錄與 TXT 紀錄，以及 <code>www</code> 的 A 紀錄。</p>
+<p><strong>6. 檢查並啟動</strong></p>
+<pre class="language-none"><code class="language-none">named-checkconf
+named-checkzone dnslab.dinlon5566.com &#x2F;etc&#x2F;bind&#x2F;db.dinlon5566
+systemctl restart named</code></pre>
+
+<p>兩個檢查指令都沒有錯誤才重啟；<code>named-checkzone</code> 最後應該印出 <code>OK</code>。</p>
+<p><img src="/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/image-20261129113841483.png" alt="named-checkzone 的檢查結果"></p>
+<p><strong>7. 驗證</strong></p>
+<pre class="language-none"><code class="language-none">dig @127.0.0.1 dnslab.dinlon5566.com
+dig @8.8.8.8 dnslab.dinlon5566.com TXT</code></pre>
+
+<p>第一個指令直接詢問本機的 BIND，<code>flags</code> 裡要有 <code>aa</code>，代表這是權威回答：</p>
+<p><img src="/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/image-20261129113900052.png" alt="向本機 BIND 查詢的結果"></p>
+<p>第二個指令透過 Google 的公共 DNS 查詢。如果還是 <code>SERVFAIL</code> 就等一分鐘再試，或改用 <code>@1.1.1.1</code>：</p>
+<p><img src="/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/image-20261129113944319.png" alt="透過 8.8.8.8 查詢 TXT 紀錄的結果"></p>
+<p>Google 的公共 DNS 回覆了我們寫在 zone 檔裡的 TXT 紀錄，代表一般的遞迴解析器現在都會把 <code>dnslab.dinlon5566.com</code> 的查詢送到我們的主機。<code>8.8.8.8</code> 是會驗證 DNSSEC 的解析器，它照樣接受了這個回覆，也印證了偵查階段的觀察。</p>
+<p>從攻擊者的角度來看，整個過程不需要碰 <code>dinlon5566.com</code> 的 DNS 管理介面，也不需要修改它的任何紀錄。</p>
+<h3 id="接管後的影響"><a href="#接管後的影響" class="headerlink" title="接管後的影響"></a>接管後的影響</h3><p>取得解析權之後，最直接的利用方式是在這個子網域上架設網站，並為它申請有效的 TLS 憑證。</p>
+<p><strong>1. 安裝 Caddy</strong></p>
+<p>Caddy 是會自動申請與更新憑證的網頁伺服器，預設使用 Let’s Encrypt 與 ZeroSSL 兩家憑證機構，其中一家申請失敗時會改用另一家。</p>
+<pre class="language-none"><code class="language-none">apt install -y caddy</code></pre>
+
+<p><strong>2. 準備示範頁面</strong></p>
+<pre class="language-none"><code class="language-none">mkdir -p &#x2F;var&#x2F;www&#x2F;dinlon5566
+vim &#x2F;var&#x2F;www&#x2F;dinlon5566&#x2F;index.html</code></pre>
+
+<pre class="language-none"><code class="language-none">&lt;!doctype html&gt;
+&lt;meta charset&#x3D;&quot;utf-8&quot;&gt;
+&lt;title&gt;This domain has been seized&lt;&#x2F;title&gt;
+&lt;h1&gt;This domain has been seized&lt;&#x2F;h1&gt;
+&lt;p&gt;Dangling NS 網域接管實驗示範頁&lt;&#x2F;p&gt;</code></pre>
+
+<p><strong>3. 設定 Caddy</strong></p>
+<pre class="language-none"><code class="language-none">vim &#x2F;etc&#x2F;caddy&#x2F;Caddyfile</code></pre>
+
+<p>把整個檔案改成以下內容，<code>email</code> 換成自己的信箱：</p>
+<pre class="language-none"><code class="language-none">&#123;
+	email me@example.com
+&#125;
+
+dnslab.dinlon5566.com, www.dnslab.dinlon5566.com &#123;
+	root * &#x2F;var&#x2F;www&#x2F;dinlon5566
+	file_server
+&#125;</code></pre>
+
+<p><strong>4. 套用設定並等待憑證</strong></p>
+<pre class="language-none"><code class="language-none">caddy validate --config &#x2F;etc&#x2F;caddy&#x2F;Caddyfile
+systemctl reload caddy
+journalctl -u caddy -f</code></pre>
+
+<p>等到日誌出現 <code>certificate obtained successfully</code> 就可以按 <code>Ctrl+C</code> 離開，通常不到一分鐘。</p>
+<p>Caddy 預設以 HTTP-01 或 TLS-ALPN-01 的方式通過憑證機構的驗證，這兩種方式都只要求名稱解析到申請者的主機，而解析結果現在由我們決定。如果改用 DNS-01 驗證，還能申請 <code>*.dnslab.dinlon5566.com</code> 的萬用字元憑證，本文不另外示範。</p>
+<p><strong>5. 驗證</strong></p>
+<pre class="language-none"><code class="language-none">curl -sI https:&#x2F;&#x2F;dnslab.dinlon5566.com</code></pre>
+
+<pre class="language-none"><code class="language-none">HTTP&#x2F;2 200 
+accept-ranges: bytes
+alt-svc: h3&#x3D;&quot;:443&quot;; ma&#x3D;2592000
+content-type: text&#x2F;html; charset&#x3D;utf-8
+etag: &quot;tp8vnh4m&quot;
+last-modified: Sun, 29 Nov 2026 03:42:53 GMT
+server: Caddy
+content-length: 166
+date: Sun, 29 Nov 2026 03:58:49 GMT</code></pre>
+
+<p>回應是 <code>HTTP/2 200</code>。再用瀏覽器打開 <code>https://dnslab.dinlon5566.com</code> 並檢視憑證，可以看到憑證發給 <code>dnslab.dinlon5566.com</code>，這次的簽發者是 ZeroSSL：</p>
+<p><img src="/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/image-20261129115711949.png" alt="瀏覽器中的示範頁面與憑證資訊"></p>
+<p>瀏覽器沒有任何警告。對訪客來說，這就是一個位於 <code>dinlon5566.com</code> 底下、擁有合法憑證的網站。</p>
+<p><strong>憑證透明度紀錄</strong></p>
+<p>每一張公開簽發的憑證都會登記在憑證透明度（Certificate Transparency）紀錄中，任何人都能查詢。這也是防守方發現子網域被接管的線索之一：如果自己的網域底下出現了不是自己申請的憑證，就值得追查。過去我常用 crt.sh 查詢，但這幾年服務不太穩定，所以這裡改用 CertKit 的 CT log 搜尋工具：</p>
+<p><a target="_blank" rel="noopener" href="https://www.certkit.io/tools/ct-logs/?query=dinlon5566.com">https://www.certkit.io/tools/ct-logs/?query=dinlon5566.com</a></p>
+<p><img src="/2026/11/29/%E9%80%8F%E9%81%8E-NS-%E6%87%B8%E7%A9%BA%E5%A7%94%E6%B4%BE-Dangling-NS-%E5%AE%8C%E6%88%90%E7%B6%B2%E5%9F%9F%E6%8E%A5%E7%AE%A1/image-20261129115943350.png" alt="CT log 中 dinlon5566.com 的憑證紀錄"></p>
+<p>框起來的兩筆，就是剛才 Caddy 為 <code>dnslab.dinlon5566.com</code> 與 <code>www.dnslab.dinlon5566.com</code> 申請的憑證。</p>
+<p><strong>其他影響</strong></p>
+<p>網站與憑證只是其中一種利用方式。控制一個 zone 的解析權之後，還能做到以下幾件事，本文沒有實際示範：</p>
+<ul>
+<li><strong>接收郵件</strong>：設定 MX 紀錄，就能收到寄往 <code>@dnslab.dinlon5566.com</code> 的信件，可用來通過以電子郵件進行的驗證流程。</li>
+<li><strong>存取父網域的 cookie</strong>：如果網站把 cookie 的 <code>Domain</code> 設為 <code>dinlon5566.com</code>，瀏覽器在造訪 <code>dnslab.dinlon5566.com</code> 時也會帶上這些 cookie；子網域上的頁面同樣可以寫入作用於父網域的 cookie。</li>
+<li><strong>繞過以網域為準的白名單</strong>：CORS、CSP 或 OAuth 的 <code>redirect_uri</code> 如果信任 <code>*.dinlon5566.com</code>，被接管的子網域就落在信任範圍內。</li>
+</ul>
+<h3 id="實驗後清理"><a href="#實驗後清理" class="headerlink" title="實驗後清理"></a>實驗後清理</h3><p>實驗結束後記得把環境復原：</p>
+<ol>
+<li>在 <code>dinlon5566.com</code> 的 DNS 設定中刪除 <code>dnslab</code> 的 NS 紀錄。這才是真正的修補，委派消失之後，名稱伺服器回覆什麼都不再有影響。</li>
+<li>刪除 <code>z-0.cc</code> 的 <code>ns1</code> A 紀錄，並停用 VPS 上的服務：</li>
+</ol>
+<pre class="language-none"><code class="language-none">systemctl disable --now named caddy</code></pre>
+
+<ol start="3">
+<li>已經簽發的憑證不會因為環境拆除而失效，會持續有效到到期日為止。有需要的話，可以向憑證機構申請撤銷。</li>
+</ol>
+<h2 id="防禦與偵測"><a href="#防禦與偵測" class="headerlink" title="防禦與偵測"></a>防禦與偵測</h2><p>Dangling NS 的成因是「委派還在，但被委派的對象已經不在」，所以防禦的重點不在伺服器，而在 DNS 紀錄的生命週期管理。</p>
+<h3 id="預防"><a href="#預防" class="headerlink" title="預防"></a>預防</h3><ul>
+<li><strong>下線時先移除委派，再處理名稱伺服器。</strong> 順序很重要：先刪除父層的 NS 紀錄，確認生效之後，才刪除託管服務上的 zone、關閉名稱伺服器或放棄網域。順序反過來，中間就會出現一段懸空的時間。</li>
+<li><strong>把 NS 所指向的網域視為關鍵資產。</strong> 只要還有委派指向它，這個網域就不能到期。為它開啟自動續約，並把到期日納入監控。機關更名、整併或更換廠商時，舊網域上是否還掛著委派，是最容易被忽略的地方。</li>
+<li><strong>盡量委派到自己能控管的名稱伺服器。</strong> 把子網域委派給外部廠商的網域，等於把這個子網域的安全性交給對方的續約紀律。</li>
+<li><strong>為委派建立 DNSSEC 信任鏈。</strong> 父層 zone 有簽署時，替子層 zone 一併簽署，並在父層放上 DS 紀錄，會驗證的解析器就不會接受攻擊者的回覆。這只能降低影響，不能取代移除懸空的委派，因為並非所有解析器都會驗證。</li>
+<li><strong>不要把 CAA 當成防線。</strong> 憑證機構檢查 CAA 時是從申請的名稱開始往上找，而被接管的子網域本身就在攻擊者的 zone 裡，攻擊者可以自行設定 CAA 紀錄，父網域的 CAA 限制不會生效。</li>
+</ul>
+<h3 id="偵測"><a href="#偵測" class="headerlink" title="偵測"></a>偵測</h3><p><strong>1. 盤點 zone 中的委派</strong></p>
+<p>從 DNS 代管平台匯出所有紀錄，找出名稱不是 zone 頂點的 NS 紀錄，這些就是對外的委派。</p>
+<p><strong>2. 逐一檢查每台名稱伺服器</strong></p>
+<p>對委派中的每一台名稱伺服器，直接詢問它是否真的在為這個 zone 提供權威回應：</p>
+<pre class="language-none"><code class="language-none">dig @ns1.z-0.cc dnslab.dinlon5566.com SOA +norecurse</code></pre>
+
+<p>正常的結果是 <code>status: NOERROR</code>，而且 <code>flags</code> 中帶有 <code>aa</code>。出現以下情況就需要處理：</p>
+<table>
+<thead>
+<tr>
+<th>現象</th>
+<th>可能的原因</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>名稱伺服器的主機名稱無法解析</td>
+<td>NS 網域過期，或主機紀錄已被刪除</td>
+</tr>
+<tr>
+<td>回覆 <code>REFUSED</code> 或 <code>SERVFAIL</code></td>
+<td>伺服器上已經沒有這個 zone</td>
+</tr>
+<tr>
+<td>有回覆，但 <code>flags</code> 中沒有 <code>aa</code></td>
+<td>伺服器不認為自己負責這個 zone</td>
+</tr>
+<tr>
+<td>逾時沒有回應</td>
+<td>伺服器已下線</td>
+</tr>
+<tr>
+<td>有權威回覆，但內容不是自己設定的</td>
+<td>可能已經遭到接管</td>
+</tr>
+</tbody></table>
+<p><strong>3. 確認 NS 網域的註冊狀態</strong></p>
+<p>對每個 NS 所在的網域查詢 whois，確認它仍在自己或可信任的廠商名下，並記錄到期日。</p>
+<p><strong>4. 自動化與持續監控</strong></p>
+<p>委派數量多的時候，可以把上述檢查寫成排程定期執行，或使用現成的開源工具。例如 dnsReaper 能從 Cloudflare、Route 53 等平台讀取紀錄，並比對已知的接管特徵。</p>
+<p>另一個事後的線索是憑證透明度紀錄。如實驗所示，攻擊者為子網域申請憑證時一定會留下公開紀錄，訂閱自己網域的 CT 紀錄，在出現不是自己申請的憑證時收到通知，是發現接管的有效方式。</p>
+<h3 id="修補建議"><a href="#修補建議" class="headerlink" title="修補建議"></a>修補建議</h3><ol>
+<li><p>若該網域已不再使用，請 移除 NS 委派。若仍在使用，請改委派到機關可自行控管的 DNS 伺服器。</p>
+</li>
+<li><p>不建議只靠搶先註冊網域來修補。這樣仍然依賴第三方網域持續續約，請更正委派。</p>
+</li>
+<li><p>檢查是否有外部服務帳號是以 @受影響網域 信箱註冊。</p>
+</li>
+<li><p>定期盤點所有指向外部網域的 NS 委派，檢查這些網域是否仍有效、是否即將到期。</p>
+</li>
+</ol>
+<h2 id="後記"><a href="#後記" class="headerlink" title="後記"></a>後記</h2><p>撰寫這篇文章的原因，其實是我近期看到相關案例後，在想台灣是否有沒有類似的情況發生。透過一些調查後，發現其實有不少台灣的網域是出現懸空的情況，其中有不少來自政府的相關網域；除此之外，還有金融業者、科技業等網域出現配置錯誤的相關情況。大部分的情況是指向的網域過期，還有少部分打錯 ( 如 .net 打成 .ne )。</p>
+<p>在確認後，我們將會向 HITCON ZD 通報，只希望這通報不要害我被告 XD。</p>
+<p><a target="_blank" rel="noopener" href="https://zeroday.hitcon.org/vulnerability/ZD-2026-01460">https://zeroday.hitcon.org/vulnerability/ZD-2026-01460</a></p>
+<h2 id="參考資料"><a href="#參考資料" class="headerlink" title="參考資料"></a>參考資料</h2><p><strong>規範文件</strong></p>
+<ul>
+<li><a target="_blank" rel="noopener" href="https://www.rfc-editor.org/rfc/rfc1034">RFC 1034：Domain Names - Concepts and Facilities</a></li>
+<li><a target="_blank" rel="noopener" href="https://www.rfc-editor.org/rfc/rfc1035">RFC 1035：Domain Names - Implementation and Specification</a></li>
+<li><a target="_blank" rel="noopener" href="https://www.rfc-editor.org/rfc/rfc2181">RFC 2181：Clarifications to the DNS Specification</a></li>
+<li><a target="_blank" rel="noopener" href="https://www.rfc-editor.org/rfc/rfc4035">RFC 4035：Protocol Modifications for the DNS Security Extensions</a></li>
+<li><a target="_blank" rel="noopener" href="https://www.rfc-editor.org/rfc/rfc8659">RFC 8659：DNS Certification Authority Authorization (CAA) Resource Record</a></li>
+<li><a target="_blank" rel="noopener" href="https://www.rfc-editor.org/rfc/rfc9499">RFC 9499：DNS Terminology</a></li>
+</ul>
+<p><strong>研究與案例</strong></p>
+<ul>
+<li>Matthew Bryant，<a target="_blank" rel="noopener" href="https://thehackerblog.com/the-orphaned-internet-taking-over-120k-domains-via-a-dns-vulnerability-in-aws-google-cloud-rackspace-and-digital-ocean/">The Orphaned Internet – Taking Over 120K Domains via a DNS Vulnerability in AWS, Google Cloud, Rackspace and Digital Ocean</a>，2016</li>
+<li>Matthew Bryant，<a target="_blank" rel="noopener" href="https://thehackerblog.com/the-io-error-taking-control-of-all-io-domains-with-a-targeted-registration/">The .io Error – Taking Control of All .io Domains With a Targeted Registration</a>，2017</li>
+<li>Eclypsium，<a target="_blank" rel="noopener" href="https://eclypsium.com/blog/ducks-now-sitting-dns-internet-infrastructure-insecurity/">Ducks Now Sitting (DNS): Internet Infrastructure Insecurity</a>，2024</li>
+<li>Daiping Liu、Shuai Hao、Haining Wang，<a target="_blank" rel="noopener" href="https://doi.org/10.1145/2976749.2978387">All Your DNS Records Point to Us: Understanding the Security Threats of Dangling DNS Records</a>，ACM CCS 2016</li>
+<li>Gautam Akiwate 等，<a target="_blank" rel="noopener" href="https://doi.org/10.1145/3419394.3423623">Unresolved Issues: Prevalence, Persistence, and Perils of Lame Delegations</a>，ACM IMC 2020</li>
+<li>ProjectDiscovery，<a target="_blank" rel="noopener" href="https://projectdiscovery.io/blog/guide-to-dns-takeovers/">Guide to DNS Takeovers</a></li>
+</ul>
+<p><strong>工具與文件</strong></p>
+<ul>
+<li><a target="_blank" rel="noopener" href="https://github.com/indianajson/can-i-take-over-dns">can-i-take-over-dns</a>：各 DNS 服務商是否可被接管的社群整理</li>
+<li><a target="_blank" rel="noopener" href="https://github.com/punk-security/dnsReaper">dnsReaper</a>：開源的子網域接管掃描工具</li>
+<li>Microsoft Learn，<a target="_blank" rel="noopener" href="https://learn.microsoft.com/azure/security/fundamentals/subdomain-takeover">Prevent dangling DNS entries and avoid subdomain takeover</a></li>
+<li>Caddy，<a target="_blank" rel="noopener" href="https://caddyserver.com/docs/automatic-https">Automatic HTTPS</a></li>
+<li>Let’s Encrypt，<a target="_blank" rel="noopener" href="https://letsencrypt.org/docs/challenge-types/">Challenge Types</a></li>
+<li>CertKit，<a target="_blank" rel="noopener" href="https://www.certkit.io/tools/ct-logs/">CT Log Search</a></li>
+</ul>
+
+    </div>
+  </div>
+
+  
+    
+  <div class="sea-prev-next-wrapper">
+    
+    
+      <div class="next">
+        <a class="link" href="/2026/11/16/%E9%AD%9A%E9%A4%8C%E7%9A%84%E5%8F%A6%E4%B8%80%E7%AB%AF%EF%BC%9A%E6%8B%86%E8%A7%A3%E9%87%A3%E9%AD%9A%E9%83%A8%E7%BD%B2%E5%BE%8C%E5%8F%B0/">
+          魚餌的另一端：拆解釣魚部署後台
+        </a>
+        <svg t="1725418993065" class="sea-svg-icon" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg" p-id="6832" xmlns:xlink="http://www.w3.org/1999/xlink" width="200" height="200"><path d="M731.733333 480l-384-341.333333c-17.066667-14.933333-44.8-14.933333-59.733333 4.266666-14.933333 17.066667-14.933333 44.8 4.266667 59.733334L640 512 292.266667 821.333333c-17.066667 14.933333-19.2 42.666667-4.266667 59.733334 8.533333 8.533333 19.2 14.933333 32 14.933333 10.666667 0 19.2-4.266667 27.733333-10.666667l384-341.333333c8.533333-8.533333 14.933333-19.2 14.933334-32s-4.266667-23.466667-14.933334-32z" p-id="6833"></path></svg>
+      </div>
+    
+  </div>
+
+  
+</article>
+
+
+
+<script defer>
+  document.addEventListener('DOMContentLoaded', function () {
+    const toggleIcon = document.querySelector('.sea-article-catalog-title .sea-svg-icon');
+    const tocContent = document.querySelector('.sea-article-catalog > .toc');
+    if (toggleIcon && tocContent) {
+      toggleIcon.addEventListener('click', function () {
+        tocContent.classList.toggle('sea-article-catalog-show');
+        toggleIcon.classList.toggle('sea-svg-icon-rotate');
+      });
+    }
+  });
+</script>
+  </main>
+  <footer id="sea-footer-container">
+  <div class="sea-footer-row">
+    <div class="sea-footer-menu-link">
+      
+        <a
+          class="sea-footer-link"
+          
+            target="_blank"
+          
+          href="https://dinlon5566.com/"
+        >
+          Website
+        </a>
+        <span class="sea-footer-link__dot">·</span>
+      
+        <a
+          class="sea-footer-link"
+          
+            target="_blank"
+          
+          href="https://github.com/dinlon5566"
+        >
+          Github
+        </a>
+        <span class="sea-footer-link__dot">·</span>
+      
+        <a
+          class="sea-footer-link"
+          
+            target="_blank"
+          
+          href="https://medium.com/@dinlon5566"
+        >
+          Medium
+        </a>
+        <span class="sea-footer-link__dot">·</span>
+      
+    </div>
+  </div>
+  
+  
+  
+  <div class="sea-footer-row">
+    <div class="sea-footer-copyright">
+      <span>©</span>
+      
+        2026
+      
+      <span>·</span>
+      Dinlon5566
+    </div>
+    <span class="split-line">|</span>
+    <div class="sea-footer-theme-by">
+      Theme by <a class="theme" href="https://github.com/hai-zou/hexo-theme-sea" target="_blank">Sea</a>
+    </div>
+  </div>
+</footer>
+
+  
+
+
+<script src="/js/main.js" defer></script>
+
+
+<script src="/js/theme.js" defer></script>
+
+</body>
+</html>

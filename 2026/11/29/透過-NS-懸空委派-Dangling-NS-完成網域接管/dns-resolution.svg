@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 430" width="900" height="430" role="img" aria-labelledby="r-title r-desc">
+  <title id="r-title">DNS 解析流程</title>
+  <desc id="r-desc">使用者向遞迴解析器查詢 www.dinlon5566.com。解析器依序詢問根伺服器、.com 伺服器與 dinlon5566.com 的權威伺服器，前兩者回覆轉介，最後一台回覆 A 紀錄，解析器再把答案回覆給使用者。</desc>
+  <defs>
+    <marker id="r-m-query" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,1 L10,5 L0,9 z" fill="#475569"/>
+    </marker>
+    <marker id="r-m-ref" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,1 L10,5 L0,9 z" fill="#b45309"/>
+    </marker>
+    <marker id="r-m-ans" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,1 L10,5 L0,9 z" fill="#15803d"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; fill: #1f2937; }
+    .mono { font-family: "Cascadia Mono", Consolas, Menlo, monospace; }
+    .name { font-size: 13.5px; font-weight: 700; text-anchor: middle; }
+    .sub { font-size: 11.5px; fill: #64748b; text-anchor: middle; }
+    .lbl { font-size: 12px; text-anchor: middle; }
+    .leg { font-size: 12px; }
+    .t-ref { fill: #b45309; }
+    .t-ans { fill: #15803d; }
+    .box { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.5; }
+    .box-res { fill: #eff6ff; stroke: #2563eb; stroke-width: 1.5; }
+    .q { stroke: #475569; stroke-width: 1.6; fill: none; marker-end: url(#r-m-query); }
+    .ref { stroke: #b45309; stroke-width: 1.6; stroke-dasharray: 6 4; fill: none; marker-end: url(#r-m-ref); }
+    .ans { stroke: #15803d; stroke-width: 1.8; fill: none; marker-end: url(#r-m-ans); }
+  </style>
+
+  <rect x="0.5" y="0.5" width="899" height="429" rx="10" fill="#ffffff" stroke="#e5e7eb"/>
+
+  <!-- 使用者 -->
+  <rect class="box" x="20" y="170" width="100" height="70" rx="8"/>
+  <text class="name" x="70" y="210">使用者</text>
+
+  <!-- 遞迴解析器 -->
+  <rect class="box-res" x="316" y="44" width="130" height="322" rx="8"/>
+  <text class="name" x="381" y="202">遞迴解析器</text>
+  <text class="sub" x="381" y="222">Recursive Resolver</text>
+
+  <!-- 三層伺服器 -->
+  <rect class="box" x="676" y="50" width="208" height="70" rx="8"/>
+  <text class="name" x="780" y="82">根伺服器</text>
+  <text class="sub" x="780" y="102">Root</text>
+
+  <rect class="box" x="676" y="170" width="208" height="70" rx="8"/>
+  <text class="name" x="780" y="202"><tspan class="mono">.com</tspan> 伺服器</text>
+  <text class="sub" x="780" y="222">TLD</text>
+
+  <rect class="box" x="676" y="290" width="208" height="70" rx="8"/>
+  <text class="name" x="780" y="322"><tspan class="mono">dinlon5566.com</tspan> 權威伺服器</text>
+  <text class="sub" x="780" y="342">Authoritative</text>
+
+  <!-- 使用者 <-> 解析器 -->
+  <line class="q" x1="126" y1="194" x2="310" y2="194"/>
+  <text class="lbl" x="218" y="184">① 查詢 <tspan class="mono">www.dinlon5566.com</tspan></text>
+  <line class="ans" x1="310" y1="216" x2="126" y2="216"/>
+  <text class="lbl t-ans" x="218" y="235">⑤ <tspan class="mono">192.0.2.10</tspan></text>
+
+  <!-- 解析器 <-> 根伺服器 -->
+  <line class="q" x1="452" y1="74" x2="670" y2="74"/>
+  <text class="lbl" x="561" y="64">② 查詢 <tspan class="mono">www.dinlon5566.com</tspan></text>
+  <line class="ref" x1="670" y1="96" x2="452" y2="96"/>
+  <text class="lbl t-ref" x="561" y="115">去問 <tspan class="mono">.com</tspan> 的名稱伺服器</text>
+
+  <!-- 解析器 <-> .com 伺服器 -->
+  <line class="q" x1="452" y1="194" x2="670" y2="194"/>
+  <text class="lbl" x="561" y="184">③ 查詢 <tspan class="mono">www.dinlon5566.com</tspan></text>
+  <line class="ref" x1="670" y1="216" x2="452" y2="216"/>
+  <text class="lbl t-ref" x="561" y="235">去問 <tspan class="mono">dinlon5566.com</tspan> 的名稱伺服器</text>
+
+  <!-- 解析器 <-> 權威伺服器 -->
+  <line class="q" x1="452" y1="314" x2="670" y2="314"/>
+  <text class="lbl" x="561" y="304">④ 查詢 <tspan class="mono">www.dinlon5566.com</tspan></text>
+  <line class="ans" x1="670" y1="336" x2="452" y2="336"/>
+  <text class="lbl t-ans" x="561" y="355">A 紀錄：<tspan class="mono">192.0.2.10</tspan></text>
+
+  <!-- 圖例 -->
+  <line class="q" x1="316" y1="400" x2="350" y2="400"/>
+  <text class="leg" x="358" y="404">查詢</text>
+  <line class="ref" x1="418" y1="400" x2="452" y2="400"/>
+  <text class="leg t-ref" x="460" y="404">轉介（referral）</text>
+  <line class="ans" x1="586" y1="400" x2="620" y2="400"/>
+  <text class="leg t-ans" x="628" y="404">答案</text>
+</svg>
